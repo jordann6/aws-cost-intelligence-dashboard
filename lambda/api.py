@@ -77,6 +77,14 @@ def handler(event, context):
         resp = table.query(KeyConditionExpression=Key("pk").eq("WASTE"), Limit=100)
         return ok(resp.get("Items", []))
 
+    if path == "/unit-economics":
+        today = date.today().strftime("%Y-%m-%d")
+        start = (date.today() - timedelta(days=30)).strftime("%Y-%m-%d")
+        resp = table.query(
+            KeyConditionExpression=Key("pk").eq("UNIT_ECON") & Key("sk").between(f"{start}#", f"{today}#~")
+        )
+        return ok(resp.get("Items", []))
+
     return {
         "statusCode": 404,
         "headers": {**CORS, "Content-Type": "application/json"},

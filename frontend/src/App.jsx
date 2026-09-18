@@ -5,6 +5,7 @@ import AnomalyFeed from './components/AnomalyFeed'
 import TagCompliance from './components/TagCompliance'
 import CostByTag from './components/CostByTag'
 import Optimization from './components/Optimization'
+import UnitEconomics from './components/UnitEconomics'
 
 const API = import.meta.env.VITE_API_URL || ''
 
@@ -32,8 +33,9 @@ export default function App() {
       fetch(`${API}/costs-by-tag`).then(r => r.json()).catch(() => []),
       fetch(`${API}/coverage`).then(r => r.json()).catch(() => []),
       fetch(`${API}/waste`).then(r => r.json()).catch(() => []),
-    ]).then(([costs, forecast, anomalies, tags, costsByTag, coverage, waste]) =>
-      setData({ costs, forecast, anomalies, tags, costsByTag, coverage, waste }))
+      fetch(`${API}/unit-economics`).then(r => r.json()).catch(() => []),
+    ]).then(([costs, forecast, anomalies, tags, costsByTag, coverage, waste, unitEconomics]) =>
+      setData({ costs, forecast, anomalies, tags, costsByTag, coverage, waste, unitEconomics }))
   }, [])
 
   if (!data) return <div style={s.loading}>Loading...</div>
@@ -52,6 +54,10 @@ export default function App() {
         <section style={s.card}>
           <p style={s.label}>14-Day Forecast</p>
           <ForecastChart data={data.forecast} />
+        </section>
+        <section style={s.card}>
+          <p style={s.label}>Unit Economics · LLM (30d · $/inference · $/1k tokens · cache hit)</p>
+          <UnitEconomics data={data.unitEconomics} />
         </section>
         <div style={s.row}>
           <section style={{ ...s.card, flex: 1, minWidth: 0 }}>

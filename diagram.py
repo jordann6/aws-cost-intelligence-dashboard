@@ -31,7 +31,7 @@ with Diagram(
     scheduler = Eventbridge("EventBridge Scheduler\nLLM 00:30 · Ingest 01:00 · Analyze 02:00 UTC")
 
     with Cluster("External · LLM Gateway"):
-        llm_db = Dynamodb("DynamoDB\nrequest-log table\nprovider · estimated_cost_cents")
+        llm_db = Dynamodb("DynamoDB\nrequest-log table\nprovider · cost · tokens · cached")
 
     with Cluster("AWS · us-east-1"):
 
@@ -40,15 +40,15 @@ with Diagram(
             budget = Budgets("AWS Budgets\n80% actual · 100% forecast")
 
         with Cluster("Data Pipeline"):
-            llm_ingester = Lambda("LLM Ingester Lambda\nAggregates LLM API spend\nby provider from gateway")
+            llm_ingester = Lambda("LLM Ingester Lambda\nLLM spend + unit economics\n$/inference · $/1k tokens · cache hit")
             ingester = Lambda("Ingester Lambda\nService + tag-grouped cost\nCoverage · Waste scan · Tag compliance")
             analyzer = Lambda("Analyzer Lambda\nZ-Score Anomaly Detection\n14-Day Linear Regression")
 
-        db = Dynamodb("DynamoDB\nSingle Table\nDAILY · DAILY_TAG · COVERAGE\nWASTE · ANOMALY · FORECAST · TAG_ISSUE")
+        db = Dynamodb("DynamoDB\nSingle Table\nDAILY · DAILY_TAG · COVERAGE · WASTE\nANOMALY · FORECAST · TAG_ISSUE · UNIT_ECON")
         alerts = SNS("SNS Topic\nAnomaly + Budget Alerts")
 
         with Cluster("API Layer"):
-            apigw = APIGateway("API Gateway · HTTP API · CORS\n/costs /costs-by-tag /coverage\n/waste /anomalies /forecast /tags")
+            apigw = APIGateway("API Gateway · HTTP API · CORS\n/costs /costs-by-tag /coverage /waste\n/anomalies /forecast /tags /unit-economics")
             api_fn = Lambda("API Lambda\nREST Handler")
 
         with Cluster("React Frontend"):
@@ -60,7 +60,7 @@ with Diagram(
     scheduler >> Edge(label="02:00 UTC") >> analyzer
     llm_db >> Edge(label="scan") >> llm_ingester
     ce >> Edge(label="cost + coverage") >> ingester
-    llm_ingester >> Edge(label="write LLM/Provider") >> db
+    llm_ingester >> Edge(label="write DAILY + UNIT_ECON") >> db
     ingester >> Edge(label="write") >> db
     analyzer >> Edge(label="read / write") >> db
     analyzer >> Edge(label="anomaly alert") >> alerts

@@ -379,6 +379,12 @@ resource "aws_apigatewayv2_route" "waste" {
   target    = "integrations/${aws_apigatewayv2_integration.api.id}"
 }
 
+resource "aws_apigatewayv2_route" "unit_economics" {
+  api_id    = aws_apigatewayv2_api.dashboard.id
+  route_key = "GET /unit-economics"
+  target    = "integrations/${aws_apigatewayv2_integration.api.id}"
+}
+
 resource "aws_lambda_permission" "api_gateway" {
   statement_id  = "AllowAPIGatewayInvoke"
   action        = "lambda:InvokeFunction"

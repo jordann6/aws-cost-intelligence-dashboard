@@ -17,11 +17,11 @@ Infrastructure is provisioned on demand and torn down after demos to keep AWS sp
 | EventBridge Scheduler | `daily-llm-ingest` (00:30 UTC) | Triggers LLM API cost ingestion |
 | EventBridge Scheduler | `daily-ingest` (01:00 UTC) | Triggers AWS Cost Explorer ingestion |
 | EventBridge Scheduler | `daily-analyze` (02:00 UTC) | Triggers anomaly detection + forecast |
-| Lambda LLM Ingester | `lambda-cost-dashboard-llm-ingester-{env}` | Scans LLM Gateway request log, aggregates spend by provider, writes `LLM/Openai` and `LLM/Anthropic` DAILY records |
+| Lambda LLM Ingester | `lambda-cost-dashboard-llm-ingester-{env}` | Scans LLM Gateway request log, aggregates spend, tokens, and cache hits by provider, writes `LLM/Openai` and `LLM/Anthropic` DAILY records plus per-provider `UNIT_ECON` records (cost per inference, cost per 1k tokens, cache hit rate) |
 | Lambda Ingester | `lambda-cost-dashboard-ingester-{env}` | Pulls Cost Explorer data (by service + by `TAG:Project`), RI/Savings Plans coverage, scans EC2 for waste, scans tag compliance |
 | Lambda Analyzer | `lambda-cost-dashboard-analyzer-{env}` | Z-score anomaly detection, linear regression forecast across all services including LLM providers |
-| Lambda API | `lambda-cost-dashboard-api-{env}` | Serves `/costs`, `/costs-by-tag`, `/coverage`, `/waste`, `/anomalies`, `/forecast`, `/tags` |
-| DynamoDB | `cost-dashboard-{env}` | Single-table store (`DAILY`, `DAILY_TAG`, `COVERAGE`, `WASTE`, `ANOMALY`, `FORECAST`, `TAG_ISSUE`) |
+| Lambda API | `lambda-cost-dashboard-api-{env}` | Serves `/costs`, `/costs-by-tag`, `/coverage`, `/waste`, `/anomalies`, `/forecast`, `/tags`, `/unit-economics` |
+| DynamoDB | `cost-dashboard-{env}` | Single-table store (`DAILY`, `DAILY_TAG`, `COVERAGE`, `WASTE`, `ANOMALY`, `FORECAST`, `TAG_ISSUE`, `UNIT_ECON`) |
 | API Gateway | HTTP API | REST interface for the frontend |
 | Budgets | `cost-dashboard-monthly-{env}` | Monthly budget, alerts at 80% actual / 100% forecast to SNS |
 | SNS | `cost-dashboard-alerts-{env}` | Email alerts on anomaly detection and budget breaches |
@@ -30,6 +30,7 @@ Infrastructure is provisioned on demand and torn down after demos to keep AWS sp
 ## Features
 
 - **LLM API cost ingestion** — scans the LLM Gateway's DynamoDB request log daily, aggregates `estimated_cost_cents` by provider (OpenAI, Anthropic), and writes `LLM/Provider` records into the same DAILY partition as AWS service costs; anomaly detection and forecasting run on LLM spend automatically
+- **Unit economics** — the same scan aggregates request counts, input/output tokens, and cache hits per provider, then writes `UNIT_ECON` records with cost per inference, cost per 1k tokens, and cache hit rate. This is the FinOps "Run" metric: cost per thing, which scales with the business, rather than cost per calendar day. Served at `/unit-economics` and surfaced as its own dashboard panel
 - **AWS cost ingestion** — 90-day rolling window from Cost Explorer API, grouped by service, stored daily
 - **Cost allocation by owner** — a second Cost Explorer query groups the same 90-day window by the `Project` cost allocation tag, so the dashboard answers "what does each project/owner cost," not just "what does each service cost." Untagged spend surfaces as its own row
 - **Z-score anomaly detection** — flags any service, including LLM providers, where spend deviates >2.5σ from its 30-day rolling baseline
@@ -41,7 +42,7 @@ Infrastructure is provisioned on demand and torn down after demos to keep AWS sp
 - **Tag compliance scanning** — surfaces resources missing required tags (`Environment`, `Project`, `ManagedBy`, `CostCenter`). Provider-level `default_tags` applies the canonical TitleCase tag set to every resource so nothing is created untagged
 - **SNS alerts** — email notification on every anomaly detection run that finds outliers
 - **Four IAM execution roles** — llm-ingester, ingester, analyzer, and API each have the minimum permissions required
-- **React frontend** — cost trend chart, forecast chart, anomaly feed, tag compliance table; served from S3 via CloudFront with OAC (no public bucket access)
+- **React frontend** — cost trend chart, forecast chart, unit economics panel, anomaly feed, tag compliance table; served from S3 via CloudFront with OAC (no public bucket access)
 - **OIDC CI/CD** — GitHub Actions deploys Terraform then builds and syncs the frontend; no stored credentials
 
 ## Prerequisites
