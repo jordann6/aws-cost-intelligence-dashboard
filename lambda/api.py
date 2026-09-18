@@ -25,6 +25,62 @@ def ok(data):
     }
 
 
+# --- FOCUS normalization -----------------------------------------------------
+# FOCUS (FinOps Open Cost & Usage Specification) is the open schema that lets AWS,
+# Azure, GCP, and SaaS cost data share one shape, so chargeback and unit economics
+# work across providers instead of per-provider. Here the DAILY records are mapped
+# to a FOCUS-conformant row at read time; the same column set is emitted by the
+# Azure dashboard, so the two clouds join on one schema.
+_FOCUS_CATEGORY = {
+    "elastic compute cloud": "Compute",
+    "lambda": "Compute",
+    "fargate": "Compute",
+    "simple storage service": "Storage",
+    "elastic block store": "Storage",
+    "dynamodb": "Databases",
+    "relational database": "Databases",
+    "elasticache": "Databases",
+    "cloudfront": "Networking",
+    "api gateway": "Networking",
+    "route 53": "Networking",
+    "key management": "Security",
+    "cloudwatch": "Management and Governance",
+}
+
+
+def _focus_category(service):
+    s = service.lower()
+    if service.startswith("LLM/"):
+        return "AI and Machine Learning"
+    for needle, cat in _FOCUS_CATEGORY.items():
+        if needle in s:
+            return cat
+    return "Other"
+
+
+def _focus_row(item):
+    service = item["service"]
+    day = item["date"]
+    end = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+    if service.startswith("LLM/"):
+        provider = service.split("/", 1)[1]
+        service_name = f"{provider} API"
+    else:
+        provider = "AWS"
+        service_name = service
+    return {
+        "ProviderName": provider,
+        "BillingCurrency": "USD",
+        "ChargePeriodStart": f"{day}T00:00:00Z",
+        "ChargePeriodEnd": f"{end}T00:00:00Z",
+        "ChargeCategory": "Usage",
+        "ServiceName": service_name,
+        "ServiceCategory": _focus_category(service),
+        "BilledCost": item["cost"],
+        "EffectiveCost": item["cost"],
+    }
+
+
 def handler(event, context):
     if event.get("requestContext", {}).get("http", {}).get("method") == "OPTIONS":
         return {"statusCode": 200, "headers": CORS, "body": ""}
@@ -84,6 +140,14 @@ def handler(event, context):
             KeyConditionExpression=Key("pk").eq("UNIT_ECON") & Key("sk").between(f"{start}#", f"{today}#~")
         )
         return ok(resp.get("Items", []))
+
+    if path == "/focus":
+        today = date.today().strftime("%Y-%m-%d")
+        start = (date.today() - timedelta(days=30)).strftime("%Y-%m-%d")
+        resp = table.query(
+            KeyConditionExpression=Key("pk").eq("DAILY") & Key("sk").between(f"{start}#", f"{today}#~")
+        )
+        return ok([_focus_row(i) for i in resp.get("Items", [])])
 
     return {
         "statusCode": 404,

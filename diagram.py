@@ -48,7 +48,7 @@ with Diagram(
         alerts = SNS("SNS Topic\nAnomaly + Budget Alerts")
 
         with Cluster("API Layer"):
-            apigw = APIGateway("API Gateway · HTTP API · CORS\n/costs /costs-by-tag /coverage /waste\n/anomalies /forecast /tags /unit-economics")
+            apigw = APIGateway("API Gateway · HTTP API · CORS\n/costs /costs-by-tag /coverage /waste /anomalies\n/forecast /tags /unit-economics /focus (FOCUS)")
             api_fn = Lambda("API Lambda\nREST Handler")
 
         with Cluster("React Frontend"):
