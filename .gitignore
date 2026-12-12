@@ -11,3 +11,6 @@ frontend/dist/
 # Diagram
 __pycache__/
 *.pyc
+terraform/lz/*.zip
+terraform/lz/.terraform/
+terraform/lz/lz.tfplan

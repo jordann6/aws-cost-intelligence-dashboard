@@ -27,6 +27,32 @@ Infrastructure is provisioned on demand and torn down after demos to keep AWS sp
 | SNS | `cost-dashboard-alerts-{env}` | Email alerts on anomaly detection and budget breaches |
 | S3 + CloudFront | `cost-dashboard-ui-{env}-{suffix}` | React frontend with OAC |
 
+## Landing zone mode
+
+`terraform/lz` runs the dashboard inside the finops account of
+[aws-landing-zone](https://github.com/jordann6/aws-landing-zone) instead of one
+account's Cost Explorer. A new ingester (`lambda/athena_ingester.py`) queries the
+org-wide CUR 2.0 table through the `finops` Athena workgroup and writes the same
+single-table records, so `lambda/analyzer.py` runs unchanged. Standalone mode
+stays as it is.
+
+The CUR carries what Cost Explorer cannot give one view of, so this mode adds
+four routes: `/costs-by-account`, `/costs-by-cost-center` (CostCenter tag,
+falling back to the `cost-center` cost category), `/data-transfer` (NAT gateway,
+Transit Gateway and other transfer, per account) and `/untagged`. `/tags` is fed
+from the CUR as well, listing resources that billed without a required tag, and
+the same list is written as a CSV tag compliance report to the finops bucket.
+
+It deploys through `.github/workflows/lz-deploy.yml`, a separate pipeline from
+standalone mode. Pull requests run the tests and `terraform validate`. Only a
+manual run from `main` assumes the finops deploy role, whose trust is limited to
+this repository's `finops` environment. The role can create IAM roles only with
+the permissions boundary the landing zone defines.
+
+The API has no authorizer yet, so it serves cost aggregates to anyone with the
+URL. Adding IAM or JWT authorization is the next change before the frontend is
+pointed at it.
+
 ## Features
 
 - **LLM API cost ingestion** — scans the LLM Gateway's DynamoDB request log daily, aggregates `estimated_cost_cents` by provider (OpenAI, Anthropic), and writes `LLM/Provider` records into the same DAILY partition as AWS service costs; anomaly detection and forecasting run on LLM spend automatically

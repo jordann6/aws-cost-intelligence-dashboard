@@ -141,6 +141,21 @@ def handler(event, context):
         )
         return ok(resp.get("Items", []))
 
+    # Landing zone views, populated only by the Athena ingester over the org CUR.
+    lz_views = {
+        "/costs-by-account": "DAILY_ACCOUNT",
+        "/costs-by-cost-center": "DAILY_CC",
+        "/data-transfer": "DATA_TRANSFER",
+        "/untagged": "UNTAGGED",
+    }
+    if path in lz_views:
+        today = date.today().strftime("%Y-%m-%d")
+        start = (date.today() - timedelta(days=30)).strftime("%Y-%m-%d")
+        resp = table.query(
+            KeyConditionExpression=Key("pk").eq(lz_views[path]) & Key("sk").between(f"{start}#", f"{today}#~")
+        )
+        return ok(resp.get("Items", []))
+
     if path == "/focus":
         today = date.today().strftime("%Y-%m-%d")
         start = (date.today() - timedelta(days=30)).strftime("%Y-%m-%d")
