@@ -1,0 +1,78 @@
+name: Deploy LZ mode
+
+# Landing zone mode deploys into the finops account of aws-landing-zone through
+# its own OIDC role. The role trusts only this repository's `finops` environment,
+# and that environment accepts main only, so a pull request can validate but never
+# assume the role. Standalone mode keeps deploy.yml and its own account.
+on:
+  pull_request:
+    paths: ["terraform/lz/**", "lambda/**", "tests/**", ".github/workflows/lz-deploy.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Tests + validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Unit tests
+        run: |
+          python -m pip install --quiet boto3==1.35.99
+          python -m unittest discover -s tests -v
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Format, init, validate
+        working-directory: terraform/lz
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+
+  deploy:
+    name: Plan and apply (finops)
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: finops
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      TF_VAR_runtime_boundary_arn: ${{ vars.RUNTIME_BOUNDARY_ARN }}
+      TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Init
+        working-directory: terraform/lz
+        run: terraform init -input=false
+
+      - name: Plan
+        working-directory: terraform/lz
+        run: terraform plan -input=false -out=lz.tfplan
+
+      - name: Apply the reviewed plan
+        working-directory: terraform/lz
+        run: terraform apply -input=false lz.tfplan
