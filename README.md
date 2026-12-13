@@ -49,9 +49,9 @@ manual run from `main` assumes the finops deploy role, whose trust is limited to
 this repository's `finops` environment. The role can create IAM roles only with
 the permissions boundary the landing zone defines.
 
-The API has no authorizer yet, so it serves cost aggregates to anyone with the
-URL. Adding IAM or JWT authorization is the next change before the frontend is
-pointed at it.
+Every API route requires a SigV4-signed request (`AWS_IAM`), because the API returns
+spend by account, cost center and tag. A caller needs `execute-api:Invoke` on the API.
+A frontend will sign through Cognito or a signing proxy, so the API is never anonymous.
 
 ## Features
 

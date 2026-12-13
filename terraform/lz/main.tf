@@ -351,12 +351,17 @@ locals {
   ]
 }
 
+# Every route requires a SigV4-signed request (AWS_IAM). The API returns org spend
+# by account, cost center and tag, so it is never anonymous. A caller needs
+# execute-api:Invoke on this API, so access is granted per IAM principal and a
+# frontend later signs through Cognito or a signing proxy rather than the API
+# going public.
 resource "aws_apigatewayv2_route" "r" {
-  #checkov:skip=CKV_AWS_309:The API is read-only cost aggregates behind a CloudFront origin; IAM or JWT authorization is a follow-up, tracked in the README.
-  for_each  = toset(local.routes)
-  api_id    = aws_apigatewayv2_api.dashboard.id
-  route_key = "GET /${each.key}"
-  target    = "integrations/${aws_apigatewayv2_integration.api.id}"
+  for_each           = toset(local.routes)
+  api_id             = aws_apigatewayv2_api.dashboard.id
+  route_key          = "GET /${each.key}"
+  target             = "integrations/${aws_apigatewayv2_integration.api.id}"
+  authorization_type = "AWS_IAM"
 }
 
 resource "aws_lambda_permission" "api_gateway" {
