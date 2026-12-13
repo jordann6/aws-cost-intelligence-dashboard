@@ -9,6 +9,12 @@ variable "alert_email" {
   default     = ""
 }
 
+variable "reserved_concurrency" {
+  description = "Reserved concurrent executions per function (ingester, analyzer, api). Empty leaves them unreserved, which a new account needs because its Lambda limit of 10 must stay fully unreserved. Set after the limit is raised."
+  type        = map(number)
+  default     = {}
+}
+
 variable "required_tags" {
   type    = list(string)
   default = ["Environment", "Project", "ManagedBy", "CostCenter"]
