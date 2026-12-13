@@ -78,5 +78,18 @@ class AnalyzerUnchanged(unittest.TestCase):
         self.assertEqual(len(analyzer.linear_forecast([float(i) for i in range(10)])), analyzer.FORECAST_DAYS)
 
 
+
+class ApiAuthorization(unittest.TestCase):
+    def test_every_route_requires_iam(self):
+        # Guard against an anonymous cost API: the route resource must set
+        # authorization_type = "AWS_IAM", and nothing may set it to NONE.
+        import pathlib, re
+        src = pathlib.Path(__file__).resolve().parents[1].joinpath("terraform/lz/main.tf").read_text()
+        block = re.search(r'resource "aws_apigatewayv2_route" "r" \{.*?\n\}', src, re.S)
+        self.assertIsNotNone(block)
+        self.assertIn('authorization_type = "AWS_IAM"', re.sub(r"[ ]+", " ", block.group(0)).replace("authorization_type  =", "authorization_type ="))
+        self.assertNotRegex(src, r'authorization_type\s*=\s*"NONE"')
+
+
 if __name__ == "__main__":
     unittest.main()
