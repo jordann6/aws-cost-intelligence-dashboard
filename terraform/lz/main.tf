@@ -158,6 +158,7 @@ data "archive_file" "fn" {
 }
 
 resource "aws_lambda_function" "ingester" {
+  #checkov:skip=CKV_AWS_115:Reserved concurrency is opt-in through var.reserved_concurrency. A new account's Lambda limit is 10 and Lambda keeps 10 unreserved, so no function can reserve any until the limit is raised.
   #checkov:skip=CKV_AWS_117:No VPC; the function only calls AWS APIs and holds no private data path.
   #checkov:skip=CKV_AWS_116:Scheduled invoke; a DLQ would only hold an EventBridge payload with no data.
   #checkov:skip=CKV_AWS_173:Environment values are names and ARNs, not secrets.
@@ -169,7 +170,7 @@ resource "aws_lambda_function" "ingester" {
   runtime                        = "python3.12"
   timeout                        = 600
   memory_size                    = 256
-  reserved_concurrent_executions = 1
+  reserved_concurrent_executions = lookup(var.reserved_concurrency, "ingester", -1)
   filename                       = data.archive_file.fn["ingester"].output_path
   source_code_hash               = data.archive_file.fn["ingester"].output_base64sha256
 
@@ -187,6 +188,7 @@ resource "aws_lambda_function" "ingester" {
 }
 
 resource "aws_lambda_function" "analyzer" {
+  #checkov:skip=CKV_AWS_115:Reserved concurrency is opt-in through var.reserved_concurrency. A new account's Lambda limit is 10 and Lambda keeps 10 unreserved, so no function can reserve any until the limit is raised.
   #checkov:skip=CKV_AWS_117:No VPC; the function only calls AWS APIs and holds no private data path.
   #checkov:skip=CKV_AWS_116:Scheduled invoke; a DLQ would only hold an EventBridge payload with no data.
   #checkov:skip=CKV_AWS_173:Environment values are names and ARNs, not secrets.
@@ -197,7 +199,7 @@ resource "aws_lambda_function" "analyzer" {
   handler                        = "analyzer.handler"
   runtime                        = "python3.12"
   timeout                        = 300
-  reserved_concurrent_executions = 1
+  reserved_concurrent_executions = lookup(var.reserved_concurrency, "analyzer", -1)
   filename                       = data.archive_file.fn["analyzer"].output_path
   source_code_hash               = data.archive_file.fn["analyzer"].output_base64sha256
 
@@ -210,6 +212,7 @@ resource "aws_lambda_function" "analyzer" {
 }
 
 resource "aws_lambda_function" "api" {
+  #checkov:skip=CKV_AWS_115:Reserved concurrency is opt-in through var.reserved_concurrency. A new account's Lambda limit is 10 and Lambda keeps 10 unreserved, so no function can reserve any until the limit is raised.
   #checkov:skip=CKV_AWS_117:No VPC; the function only reads one DynamoDB table.
   #checkov:skip=CKV_AWS_116:Synchronous API handler; a DLQ does not apply.
   #checkov:skip=CKV_AWS_173:Environment values are names, not secrets.
@@ -220,7 +223,7 @@ resource "aws_lambda_function" "api" {
   handler                        = "api.handler"
   runtime                        = "python3.12"
   timeout                        = 30
-  reserved_concurrent_executions = 5
+  reserved_concurrent_executions = lookup(var.reserved_concurrency, "api", -1)
   filename                       = data.archive_file.fn["api"].output_path
   source_code_hash               = data.archive_file.fn["api"].output_base64sha256
 
