@@ -84,6 +84,29 @@ class AnalyzerUnchanged(unittest.TestCase):
 
 
 
+class AnomalyFloor(unittest.TestCase):
+    def test_zero_dollar_spike_is_not_an_anomaly(self):
+        self.assertFalse(analyzer.is_anomaly(3.3, 0.004, 1.0))
+
+    def test_real_spike_above_floor_alerts(self):
+        self.assertTrue(analyzer.is_anomaly(3.3, 12.5, 1.0))
+
+    def test_low_z_never_alerts(self):
+        self.assertFalse(analyzer.is_anomaly(1.0, 500.0, 1.0))
+
+    def test_cost_equal_to_floor_alerts(self):
+        self.assertTrue(analyzer.is_anomaly(-3.0, 1.0, 1.0))
+
+    def test_env_var_sets_floor_and_bad_value_falls_back(self):
+        os.environ["MIN_ANOMALY_USD"] = "5"
+        try:
+            self.assertEqual(analyzer.min_anomaly_usd(), 5.0)
+            os.environ["MIN_ANOMALY_USD"] = "abc"
+            self.assertEqual(analyzer.min_anomaly_usd(), 1.0)
+        finally:
+            del os.environ["MIN_ANOMALY_USD"]
+
+
 class ApiAuthorization(unittest.TestCase):
     def test_every_route_requires_iam(self):
         # Guard against an anonymous cost API: the route resource must set
