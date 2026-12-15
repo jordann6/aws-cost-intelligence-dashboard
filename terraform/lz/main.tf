@@ -207,6 +207,7 @@ resource "aws_lambda_function" "analyzer" {
     variables = {
       TABLE_NAME      = aws_dynamodb_table.dashboard.name
       ALERT_TOPIC_ARN = aws_sns_topic.alerts.arn
+      MIN_ANOMALY_USD = tostring(var.min_anomaly_usd)
     }
   }
 }
