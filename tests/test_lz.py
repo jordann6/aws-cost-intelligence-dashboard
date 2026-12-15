@@ -13,7 +13,12 @@ class TagExpr(unittest.TestCase):
         e = ing.tag_expr("CostCenter")
         self.assertIn("user_CostCenter", e)
         self.assertIn("user_costcenter", e)
+        self.assertIn("user_cost_center", e)
         self.assertIn("NULLIF", e)
+
+    def test_reads_the_snake_case_keys_the_cur_writes(self):
+        self.assertIn("user_managed_by", ing.tag_expr("ManagedBy"))
+        self.assertEqual(ing.tag_expr("Project").count("user_project"), 1)
 
     def test_lowercase_key_is_not_duplicated(self):
         self.assertEqual(ing.tag_expr("name").count("user_name"), 1)
