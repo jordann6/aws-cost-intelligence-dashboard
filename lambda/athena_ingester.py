@@ -8,6 +8,7 @@ lambda/analyzer.py reads the DAILY partition and is reused unchanged.
 import csv
 import io
 import json
+import re
 import os
 import time
 from datetime import date, timedelta
@@ -34,11 +35,11 @@ PARTITION = {
 
 def tag_expr(key):
     """CUR 2.0 keeps user tags in the resource_tags map under a user_ prefix. The
-    case of the key part is not guaranteed, so read both the tag as written and
-    its lowercase form and treat an empty string as missing."""
-    keys = [f"user_{key}"]
-    if key.lower() != key:
-        keys.append(f"user_{key.lower()}")
+    key part is not guaranteed to keep its case, and Data Exports writes it in
+    snake_case (CostCenter arrives as user_cost_center), so read the tag as
+    written, in lowercase and in snake_case, and treat an empty string as missing."""
+    snake = re.sub(r"(?<!^)(?=[A-Z])", "_", key).lower()
+    keys = list(dict.fromkeys([f"user_{key}", f"user_{key.lower()}", f"user_{snake}"]))
     parts = ", ".join(f"NULLIF(element_at(resource_tags, '{k}'), '')" for k in keys)
     return f"coalesce({parts})"
 
