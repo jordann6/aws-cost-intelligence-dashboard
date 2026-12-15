@@ -67,3 +67,13 @@ variable "llm_gateway_table_name" {
   type        = string
   default     = "llm-gateway-dev-request-log"
 }
+
+variable "min_anomaly_usd" {
+  description = "Minimum daily cost in USD before the analyzer reports a z-score anomaly. Stops alerts about services costing cents."
+  type        = number
+  default     = 1
+  validation {
+    condition     = var.min_anomaly_usd >= 0
+    error_message = "The floor cannot be negative."
+  }
+}

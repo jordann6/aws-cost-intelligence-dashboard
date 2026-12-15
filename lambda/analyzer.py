@@ -7,6 +7,18 @@ from boto3.dynamodb.conditions import Key
 
 Z_THRESHOLD = 2.5
 FORECAST_DAYS = 14
+DEFAULT_MIN_ANOMALY_USD = 1.0
+
+
+def min_anomaly_usd():
+    try:
+        return float(os.environ.get("MIN_ANOMALY_USD", DEFAULT_MIN_ANOMALY_USD))
+    except ValueError:
+        return DEFAULT_MIN_ANOMALY_USD
+
+
+def is_anomaly(z, cost, floor):
+    return abs(z) > Z_THRESHOLD and cost >= floor
 
 
 def z_score(values):
@@ -52,12 +64,13 @@ def handler(event, context):
         service_history[svc][item["date"]] = float(item["cost"])
 
     anomalies = []
+    floor = min_anomaly_usd()
 
     with table.batch_writer() as batch:
         for svc, day_costs in service_history.items():
             sorted_costs = [day_costs[d] for d in sorted(day_costs)]
             z = z_score(sorted_costs)
-            if abs(z) > Z_THRESHOLD:
+            if is_anomaly(z, sorted_costs[-1], floor):
                 anomalies.append({"service": svc, "z_score": z, "cost": sorted_costs[-1]})
                 batch.put_item(Item={
                     "pk": "ANOMALY",
@@ -95,7 +108,7 @@ def handler(event, context):
         sns.publish(
             TopicArn=alert_topic,
             Subject=f"[Cost Alert] {len(anomalies)} anomaly detected — {today}",
-            Message=f"Cost anomalies detected on {today}:\n\n{lines}\n\nZ-score threshold: {Z_THRESHOLD}",
+            Message=f"Cost anomalies detected on {today}:\n\n{lines}\n\nZ-score threshold: {Z_THRESHOLD}, minimum cost: ${floor:.2f}",
         )
 
     return {
